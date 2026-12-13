@@ -4,7 +4,7 @@ from decimal import Decimal
 import streamlit as st
 from dotenv import load_dotenv
 
-from steuerbox import Ledger, example_pdf, exports, propose, rules
+from steuerbox import Ledger, evidence_csv, example_pdf, exports, propose, rules
 
 load_dotenv()
 conf = rules(os.getenv("RULES_FILE", "config/2026.json"))
@@ -70,9 +70,16 @@ for r in ledger.rows():
                 except ValueError as exc:
                     st.error(str(exc))
 st.subheader("Year-end workpapers")
-csv_data, excel, md = exports(ledger.rows(), conf)
+rows = ledger.rows()
+csv_data, excel, md = exports(rows, conf)
 st.text(md)
 a, b, c = st.columns(3)
 a.download_button("CSV", csv_data, "totals.csv")
 b.download_button("Excel", excel, "workpapers.xlsx")
 c.download_button("Markdown", md, "summary.md")
+st.download_button(
+    "Evidence checklist (CSV)",
+    evidence_csv(rows, conf),
+    "evidence.csv",
+    mime="text/csv",
+)

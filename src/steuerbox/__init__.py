@@ -197,7 +197,10 @@ class Ledger:
             ]
 
 
-def exports(rows, conf):
+CHECK_HEADER = ("Receipt reference", "Check")
+
+
+def _summarize(rows, conf):
     totals = defaultdict(int)
     checks = []
     for r in rows:
@@ -215,6 +218,20 @@ def exports(rows, conf):
         totals[c["anlage"], r["category"]] += r["cents"]
         if not r["proof"]:
             checks.append((r["id"][:12], c["check"]))
+    return totals, checks
+
+
+def evidence_csv(rows, conf):
+    _, checks = _summarize(rows, conf)
+    stream = io.StringIO(newline="")
+    writer = csv.writer(stream)
+    writer.writerow(CHECK_HEADER)
+    writer.writerows(checks)
+    return stream.getvalue()
+
+
+def exports(rows, conf):
+    totals, checks = _summarize(rows, conf)
     table = [("Anlage", "Category", "Reviewed gross EUR")] + [
         (a, c, f"{v / Decimal(100):.2f}") for (a, c), v in sorted(totals.items())
     ]
@@ -235,7 +252,7 @@ def exports(rows, conf):
         sheet.append((a, c, float(v)))
         sheet.cell(sheet.max_row, 3).number_format = "0.00"
     proof = book.create_sheet("Evidence to check")
-    proof.append(("Receipt reference", "Check"))
+    proof.append(CHECK_HEADER)
     for row in checks:
         proof.append(row)
     out = io.BytesIO()

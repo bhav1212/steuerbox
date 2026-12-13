@@ -1,3 +1,4 @@
+import csv
 import io
 from pathlib import Path
 
@@ -60,3 +61,28 @@ def test_model_never_receives_text_without_hosted_opt_ins(monkeypatch):
     monkeypatch.delenv("TAX_ALLOW_HOSTED", raising=False)
     with pytest.raises(ValueError, match="opt-ins"):
         s.suggest_model("invented", CONF, True)
+
+
+def test_evidence_csv_only_contains_open_checks_and_short_references():
+    pending = dict(
+        id="123456789012abcdef", day=None, confirmed=False, raw="Private OCR"
+    )
+    reviewed = dict(
+        id="abcdef1234567890",
+        day="2026-02-01",
+        confirmed=True,
+        category="Fortbildung",
+        cents=11900,
+        proof=False,
+    )
+    closed = [dict(reviewed, proof=True), dict(pending, day="2025-01-01")]
+    data = s.evidence_csv([pending, reviewed, *closed], CONF)
+    assert list(csv.reader(io.StringIO(data))) == [
+        ["Receipt reference", "Check"],
+        [
+            "123456789012",
+            "Review date, gross amount and category before including this receipt.",
+        ],
+        ["abcdef123456", CONF["categories"]["Fortbildung"]["check"]],
+    ]
+    assert s.evidence_csv(closed, CONF).splitlines() == ["Receipt reference,Check"]
