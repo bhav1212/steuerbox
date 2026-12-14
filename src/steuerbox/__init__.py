@@ -153,6 +153,15 @@ def propose(data, conf, model=False, consent=False):
     )
 
 
+def possible_duplicates(rows):
+    """Return matching receipt IDs without changing the ledger."""
+    groups = defaultdict(set)
+    for row in rows:
+        if row["day"] and row["cents"] is not None:
+            groups[row["day"], row["cents"]].add(row["id"])
+    return {key for group in groups.values() if len(group) > 1 for key in group}
+
+
 class Ledger:
     def __init__(self, home):
         home = Path(home)

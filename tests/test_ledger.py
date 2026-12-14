@@ -60,3 +60,34 @@ def test_model_never_receives_text_without_hosted_opt_ins(monkeypatch):
     monkeypatch.delenv("TAX_ALLOW_HOSTED", raising=False)
     with pytest.raises(ValueError, match="opt-ins"):
         s.suggest_model("invented", CONF, True)
+
+
+def test_duplicate_hint_preserves_distinct_receipts(tmp_path):
+    from dataclasses import replace
+
+    db = s.Ledger(tmp_path)
+    original = s.propose(s.example_pdf(), CONF)
+    assert db.add(original)
+    assert not s.possible_duplicates(db.rows())
+    assert db.add(replace(original, key="b" * 64))
+    rows = db.rows()
+    assert s.possible_duplicates(rows) == {original.key, "b" * 64}
+    assert len(db.rows()) == 2
+
+
+def test_duplicate_hint_needs_both_fields_and_distinct_ids():
+    rows = [
+        dict(id=str(i), day=day, cents=cents)
+        for i, (day, cents) in enumerate(
+            [
+                ("", 20),
+                ("", 20),
+                ("2026-01-01", None),
+                ("2026-01-01", None),
+                ("2026-01-01", 20),
+                ("2026-01-02", 20),
+                ("2026-01-02", 21),
+            ]
+        )
+    ]
+    assert not s.possible_duplicates(rows + rows)

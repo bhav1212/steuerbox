@@ -4,7 +4,7 @@ from decimal import Decimal
 import streamlit as st
 from dotenv import load_dotenv
 
-from steuerbox import Ledger, example_pdf, exports, propose, rules
+from steuerbox import Ledger, example_pdf, exports, possible_duplicates, propose, rules
 
 load_dotenv()
 conf = rules(os.getenv("RULES_FILE", "config/2026.json"))
@@ -34,9 +34,17 @@ if st.button("Import receipts" if files else "Run example", type="primary"):
         st.info(f"Added {added} new receipt(s). Identical files are not counted twice.")
     except ValueError as exc:
         st.error(str(exc))
-for r in ledger.rows():
+rows = ledger.rows()
+flagged = set()
+if st.checkbox("Check for receipts with the same date and gross amount"):
+    flagged = possible_duplicates(rows)
+    st.caption(
+        f"{len(flagged)} matching receipts. This check leaves all entries and totals unchanged."
+    )
+for r in rows:
     with st.expander(
-        ("Reviewed" if r["confirmed"] else "Needs review")
+        ("Possible duplicate / " if r["id"] in flagged else "")
+        + ("Reviewed" if r["confirmed"] else "Needs review")
         + ": "
         + r["category"]
         + " / "
